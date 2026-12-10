@@ -1,6 +1,7 @@
-# simpfs
+# simpfs 🥺
 
-File sources that list and read the same way, whatever holds the files.
+The simple fs that simps for your files.
+It lists and reads them the same way, whoever is holding them.
 
 [![npm](https://img.shields.io/npm/v/simpfs?logo=npm)](https://www.npmjs.com/package/simpfs)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
