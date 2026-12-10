@@ -3,6 +3,8 @@ import path from 'node:path';
 
 const maxCodeLines = 70;
 const maxDirectoryFiles = 5;
+// A folder's entry and its types do not count toward the cap.
+const uncountedFiles = ['index.ts', 'types.ts'];
 
 /** @type {import('eslint').Rule.RuleModule} */
 const fileLength = {
@@ -51,13 +53,15 @@ const directoryFiles = {
 	meta: {
 		schema: [],
 		messages: {
-			tooMany: `{{count}} .ts files in this directory; keep at most ${maxDirectoryFiles}. Group related files into subdirectories by concern.`
+			tooMany: `{{count}} .ts files in this directory, besides index.ts and types.ts; keep at most ${maxDirectoryFiles}. Group related files into subdirectories by concern.`
 		}
 	},
 	create: (context) => ({
 		Program: (node) => {
 			const names = readdirSync(path.dirname(context.filename));
-			const count = names.filter((name) => name.endsWith('.ts')).length;
+			const count = names.filter(
+				(name) => name.endsWith('.ts') && !uncountedFiles.includes(name)
+			).length;
 			if (count > maxDirectoryFiles)
 				context.report({
 					node,
