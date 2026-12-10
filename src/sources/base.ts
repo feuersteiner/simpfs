@@ -1,0 +1,45 @@
+import type { FileKindEnum } from './types.ts';
+
+/**
+ * One entry of a scope: a file or a folder.
+ * Every value is a getter that computes once, then answers from its cache.
+ */
+export abstract class Source {
+	/** What this source is. Set by each subclass. */
+	public abstract readonly kind: FileKindEnum;
+
+	protected _name: string;
+	protected _size?: number;
+	protected _content?: string;
+
+	public constructor(protected readonly _path: string) {
+		this._name = Source.getName(_path);
+	}
+
+	/** Path relative to the base, with forward slashes. */
+	public get path(): string {
+		return this._path;
+	}
+
+	/** Last segment of the path. */
+	public get name(): string {
+		return this._name;
+	}
+
+	/** Size in bytes. For a folder, the total of the files below it. */
+	public get size(): number {
+		return (this._size ??= this.readSize());
+	}
+
+	/** Always a string. The subclass decides what it holds. */
+	public get content(): string {
+		return (this._content ??= this.readContent());
+	}
+
+	/** The last segment of a path: `docs/guide.md` gives `guide.md`. */
+	protected static readonly getName = (path: string): string =>
+		path.slice(path.lastIndexOf('/') + 1);
+
+	protected abstract readonly readSize: () => number;
+	protected abstract readonly readContent: () => string;
+}
