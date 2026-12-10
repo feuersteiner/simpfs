@@ -1,4 +1,7 @@
+import { SimpfsError } from '../error.ts';
 import { Source } from './base.ts';
+import { ImageSource } from './image.ts';
+import { TextSource } from './text.ts';
 import { FileKindEnum } from './types.ts';
 
 /** A folder. Its content is an outline, one line per child. */
@@ -17,11 +20,29 @@ export class DirectorySource extends Source {
 		return this._children;
 	}
 
-	protected readonly readSize = (): number => {
-		throw new Error('not implemented');
+	/** One outline line: path, kind, size, then lines, pixels or children. */
+	private static readonly outline = (child: Source): string => {
+		const head = `${child.path}  ${child.kind}`;
+		if (child instanceof DirectorySource) return `${head}  ${child.children.length} children`;
+		const line = `${head}  ${child.size} bytes`;
+		if (child instanceof TextSource) return `${line}  ${child.lines.length} lines`;
+		if (child instanceof ImageSource) return `${line}${DirectorySource.pixels(child)}`;
+		return line;
 	};
 
-	protected readonly readContent = (): string => {
-		throw new Error('not implemented');
+	/** `  640x480`, or nothing when the image has no readable size. */
+	private static readonly pixels = (image: ImageSource): string => {
+		try {
+			return `  ${image.width}x${image.height}`;
+		} catch (error) {
+			if (error instanceof SimpfsError) return '';
+			throw error;
+		}
 	};
+
+	protected readonly readSize = (): number =>
+		this._children.reduce((total, child) => total + child.size, 0);
+
+	protected readonly readContent = (): string =>
+		this._children.map(DirectorySource.outline).join('\n');
 }
