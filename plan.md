@@ -29,7 +29,7 @@ scope
 	.select([FileKindEnum.Text, FileKindEnum.Image])
 	.run(); // Source[]
 
-SourceConstructor.construct({ path: 'memo.md', size: 5, read: () => bytes }); // a TextSource
+SourceConstructor.construct('memo.md', () => bytes); // a TextSource
 ```
 
 - `scope(base?, selectors?, ignored?)` returns `Source[]`. The base defaults to `'.'`.
@@ -40,12 +40,11 @@ SourceConstructor.construct({ path: 'memo.md', size: 5, read: () => bytes }); //
 
 ## Sources
 
-`Source` is an abstract class. Every source has the same five getters.
+`Source` is an abstract class. Every source has the same four getters.
 
 - `path`: relative to the base, with forward slashes. No leading or trailing slash.
 - `name`: the last segment of the path.
 - `size`: bytes. For a folder, the total of the files in scope below it.
-- `meta`: the facts of the subclass, as plain data. A file always has `type`.
 - `content`: always a string. The subclass decides what it holds.
 
 `kind` is a readonly field, not a getter. Each subclass sets it.
@@ -72,16 +71,16 @@ A failed read throws `SimpfsError`. A failed read is not cached, so it can retry
 
 The classes:
 
-- `TextSource`, kind `text`: the content is the text. Adds `lines`. Meta adds `lines`, a count.
-- `ImageSource`, kind `image`: PNG and JPEG. The content is base64. Adds `width` and `height`.
-- `DirSource`, kind `dir`: the content is an outline. Adds `children`. Meta holds `children`, a count.
-- `BinarySource`, kind `binary`: the content is base64. The fallback class.
-- `VideoSource`, `AudioSource`, `PdfSource`: WIP. Base64 content and nothing more.
+- `TextSource`, kind `text`: the content is the text. Adds `lines`.
+- `ImageSource`, kind `image`: PNG and JPEG. Base64 content. Adds `width` and `height`.
+- `DirectorySource`, kind `directory`: the content is an outline. Adds `children`.
+
+Roadmap, not built yet: `BinarySource`, `VideoSource`, `AudioSource`, `PdfSource`.
 
 Rules:
 
-- A WIP source is still listed, and its five getters work.
-- GIF and WebP are `binary` until `ImageSource` covers them. SVG is `text`.
+- A file that no class takes is not listed yet.
+- GIF and WebP are not listed until `ImageSource` covers them. SVG is `text`.
 - `lines` splits on `\r\n`, `\n` or a lone `\r`.
 - A final line ending adds no line.
 - Empty text has no lines. Blank lines are kept. Line numbers start at 1.
@@ -92,23 +91,17 @@ Rules:
 
 ## SourceConstructor
 
-`SourceConstructor.construct(file)` takes one `SimpfsFile` and returns the right subclass.
+`SourceConstructor.construct(path, read)` returns the right subclass.
 It is a static call, and it is exported.
 
-```ts
-interface SimpfsFile {
-	path: string;
-	size: number;
-	read: (limit?: number) => Uint8Array;
-}
-```
-
-- The media type comes from the extension, through one table.
-- An unknown extension is sniffed from the first 8,000 bytes.
-- A NUL byte there means `application/octet-stream`. Otherwise the type is `text/plain`.
-- Each class declares the media types it takes. The first match wins.
+- There is no file interface and no `meta`. Each class holds its own getters.
+- Each class declares the extensions it takes, in a static `extensions` list.
+- The class comes from the file's extension. The first match wins.
 - A known extension is trusted. A text file named `.png` is an image.
-- `scope` builds each `DirSource` itself. A folder has no type to detect.
+- An unknown extension is sniffed from the first 8,000 bytes of `read()`.
+- A NUL byte there means binary. Otherwise the file is a `TextSource`.
+- A file that no class takes gives `undefined`. `scope` skips it.
+- `scope` builds each `DirectorySource` itself. A folder has no extension.
 - `read` is a plain function, so a file can live in memory.
 
 ## Selection and ignore
@@ -116,14 +109,15 @@ interface SimpfsFile {
 - A selector is a glob or a kind.
 - With globs and kinds, a source must match one glob and one kind.
 - With only globs or only kinds, that list alone decides.
-- A selector that equals a kind name is a kind. Write `./video` for a path.
+- A selector that equals a kind name is a kind. Write `./image` for a path.
 - Globs are tested against file paths and folder paths alike.
 - Globs match dotfiles. Only forward slashes. A leading `!` is refused with `SimpfsError`.
 - An ignored folder drops everything below it. It matches with or without a trailing slash.
 
 ## Disk
 
-- The walk starts at the base and returns every regular file as a `SimpfsFile`.
+- The walk starts at the base and constructs a source for every regular file.
+- It takes the ignore matcher, so it never enters an ignored folder.
 - `.git` is never listed.
 - Symbolic links are never listed or followed.
 - `.gitignore` is not read. That comes with the `.git()` step.
@@ -132,90 +126,71 @@ interface SimpfsFile {
 
 `scope/run.ts` reads as the whole process, one call per step.
 
-1. List the disk.
-2. Drop the ignored files.
-3. Construct each source.
-4. Build the folders.
-5. Apply the selectors.
-6. Sort by path, in code unit order.
+1. Walk the disk into file sources, without the ignored files.
+2. Build the folders.
+3. Apply the selectors.
+4. Sort by path, in code unit order.
 
 ## Layout
 
 ```
 src/
-├── index.ts               values: scope, FileKindEnum, SourceConstructor, the Source classes, SimpfsError
-├── types.ts               types: SimpfsFile, Selector, the meta shapes
-├── error.ts               SimpfsError
-├── scope/                 the public entry
-│   ├── index.ts           scope(base, selectors, ignored), with scope.base() on it
-│   ├── builder.ts         base → select → ignore → run
-│   ├── run.ts             the pipeline
-│   ├── folders.ts         builds a DirSource for each folder that holds a file
-│   └── types.ts
-├── disk/
-│   ├── index.ts           lists every regular file under the base as a SimpfsFile
-│   └── types.ts
-├── glob/                  one glob rule, shared by ignore and select
-│   ├── index.ts           builds a matcher from globs
-│   └── validate.ts        refuses a leading "!"
-├── ignore/
-│   └── index.ts           drops ignored files, and everything under an ignored folder
-├── select/
-│   ├── index.ts           keeps the sources that match the globs and the kinds
-│   └── types.ts
-├── construct/
-│   ├── index.ts           SourceConstructor
-│   ├── detect.ts          media type of a file: extension first, sniff if unknown
-│   ├── extensions.ts      the extension to media type table
-│   ├── sniff.ts           text or binary, from the first bytes
-│   └── types.ts
-└── sources/
-    ├── index.ts           Source, the abstract class
-    ├── kind.ts            FileKindEnum
-    ├── types.ts
-    ├── text/              TextSource, plus the line splitter
-    ├── image/             ImageSource, plus png.ts and jpeg.ts for width and height
-    ├── dir/               DirSource, plus the outline
-    └── binary/            BinarySource, with video.ts, audio.ts and pdf.ts
+├── index.ts          values: scope, FileKindEnum, SourceConstructor, the Source classes, SimpfsError
+├── types.ts          re-exports the types of sources/ and scope/
+├── error.ts          SimpfsError
+├── scope/            the public entry
+│   ├── index.ts      scope(base, selectors, ignored), with scope.base() and the builder
+│   ├── run.ts        the pipeline
+│   ├── match.ts      one glob rule, shared by ignore and select. Refuses a leading "!"
+│   ├── select.ts     keeps the sources that match the globs and the kinds
+│   └── types.ts      Selector, Scope, ScopeBuilder
+├── sources/          one file per class
+│   ├── index.ts
+│   ├── base.ts       Source, the abstract class
+│   ├── text.ts       TextSource, with its line splitter
+│   ├── image.ts      ImageSource, with PNG and JPEG width and height
+│   ├── directory.ts  DirectorySource, with its outline
+│   └── types.ts      FileKindEnum
+└── constructor/
+    └── index.ts      SourceConstructor, the only file
 
 tests/
-├── fixtures/              committed folders, each named after its claim
-├── temp.ts                builds what Git cannot hold: symbolic links, a .git folder
+├── fixtures/         committed folders, each named after its claim
+├── temp.ts           builds what Git cannot hold: symbolic links, a .git folder
 ├── scope/
 ├── sources/
-├── construct/
-├── select/
-└── ignore/
+└── constructor/
 ```
 
-- A WIP class moves to its own folder when it gains a getter.
-- A folder has `types.ts` only when it owns a type.
+- Three folders: `scope`, `sources` and `constructor`. No others.
+- Types sit in the `types.ts` of the folder that owns them.
+- `src/types.ts` only re-exports them.
+- `Source` sits in `base.ts`. In `index.ts` it would loop with its subclasses.
+- The five-file cap does not count `index.ts` and `types.ts`.
 - The fixtures hold one tiny PNG and one tiny JPEG.
 
 ## Conventions
 
-- One folder per concern. Other folders import from its `index.ts` only.
+- Other folders import a folder from its `index.ts` only.
 - At most five `.ts` files per folder, and 70 code lines per file.
 - One export per file, named like the file. File names are one lowercase word.
 - Functions are `const` arrows. No class methods: getters and arrow fields only.
 - No `utils`, `helpers`, `Manager` or `Helper`.
-- Types are interfaces in `types.ts`, imported with `import type`.
+- Types are interfaces in a `types.ts`, imported with `import type`.
 - Imports use the direct path with the `.ts` extension.
 - Tests never touch the network. `tests/` mirrors `src/`.
 - ESLint holds the rest. Fix the code, not the rule.
 
 ## Steps to 0.1.0
 
-- 🟥 **Scaffold:** library templates, lint, hooks, checks and publish workflows.
+- ✅ **Scaffold:** library templates, lint, hooks, checks and publish workflows.
   Stub all of `src/` with bodies that throw `not implemented`. Stop for review.
-- 🟥 **Glob:** the matcher and the leading `!` refusal.
-- 🟥 **Source and text:** the abstract class, `FileKindEnum`, `TextSource` and the line splitter.
-- 🟥 **Binary:** `BinarySource`, and the WIP `VideoSource`, `AudioSource` and `PdfSource`.
+- 🟥 **Source and text:** the abstract class, `FileKindEnum`, `TextSource` and its line splitter.
 - 🟥 **Image:** `ImageSource`, with PNG and JPEG width and height.
-- 🟥 **Construct:** the extension table, the sniff, and `SourceConstructor`.
-- 🟥 **Disk:** the walk, without `.git` and symbolic links.
-- 🟥 **Ignore:** files, and whole folders.
-- 🟥 **Folders:** `DirSource`, its outline, and the folder builder.
+- 🟥 **Constructor:** the extension lists, the sniff, and `SourceConstructor`.
+- 🟥 **Match:** the glob matcher and the leading `!` refusal.
+- 🟥 **Disk:** the walk, without `.git`, symbolic links and ignored paths.
+- 🟥 **Folders:** `DirectorySource`, its outline, and the folder builder.
 - 🟥 **Select:** globs, kinds, and the two together.
 - 🟥 **Scope:** the function, the builder and the pipeline.
 - 🟥 **Publish:** `0.1.0`. Then agentests resumes at its "Sources and scope" step.
@@ -242,7 +217,7 @@ scope.base('.').git({ base: 'main' }).run(); // committed on this branch since i
 - Outside a repository, `.git()` throws `SimpfsError`.
 - A staged run reads the working copy, not the staged version.
 - Submodules are not entered.
-- It adds `src/git/` beside `src/disk/`. Both produce `SimpfsFile` objects.
+- It adds `scope/git.ts`. It constructs sources as the walk does.
 
 ### After that
 
@@ -250,17 +225,19 @@ scope.base('.').git({ base: 'main' }).run(); // committed on this branch since i
 - A line search that returns passages with their line numbers. For contextrie.
 - Old versions: a file as it was at a ref, through the `read` hook.
 - `simpfs/promises`: the async entry, when a driver reads over the network.
-- A greffe driver. It ships from greffe and produces `SimpfsFile` objects.
-- GIF and WebP in `ImageSource`. Getters for video, audio and PDF.
+- A greffe driver. It ships from greffe and calls `SourceConstructor.construct`.
+- `BinarySource`, the fallback class, so every file is listed with base64 content.
+- `VideoSource`, `AudioSource` and `PdfSource`, each with its own getters.
+- GIF and WebP in `ImageSource`.
 
 ## Open points
 
-- The outline format of `DirSource.content`. Proposed, one line per child:
+- The outline format of `DirectorySource.content`. Proposed, one line per child:
 
 ```
 docs/guide.md  text  812 bytes  3 lines
 docs/logo.png  image  2097152 bytes  640x480
-docs/api  dir  4 children
+docs/api  directory  4 children
 ```
 
 - `simpfs` returned 404 on npm. Nothing is published yet to hold the name.

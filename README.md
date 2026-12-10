@@ -29,34 +29,35 @@ guide.kind; // 'text'
 guide.path; // 'docs/guide.md'
 guide.name; // 'guide.md'
 guide.size; // 812, in bytes
-guide.meta; // { type: 'text/markdown', lines: 3 }
 guide.content; // '# Guide\n\nStart here.\n'
 guide.lines; // ['# Guide', '', 'Start here.']
 
-logo.meta; // { type: 'image/png', width: 640, height: 480 }
+logo.width; // 640, with logo.height beside it
 logo.content; // the bytes, as base64
 folder.content; // an outline, one line per child
 folder.children; // [guide, logo]
 
-SourceConstructor.construct({ path: 'memo.md', size: 5, read: () => bytes }); // a TextSource
+SourceConstructor.construct('memo.md', () => bytes); // a TextSource
 ```
 
-- `Source` is an abstract class. `path`, `name`, `size`, `meta` and `content` are on every source.
-- Every value is a getter. It computes once and caches in a private `_prop`.
-- Each subclass sets its `kind`, a member of `FileKindEnum`.
+- `Source` is an abstract class. `path`, `name`, `size` and `content` are on every source.
+- Every value is a cached getter. Each subclass sets its `kind`, from `FileKindEnum`.
 - `TextSource`: the content is the text. Adds `lines`.
 - `ImageSource`: PNG and JPEG. The content is base64. Adds `width` and `height`.
-- `DirSource`: the content outlines its children. Adds `children`. Its size totals the files below.
-- WIP: `VideoSource`, `AudioSource`, `PdfSource`, `BinarySource`. Today they give base64 and nothing more.
-- `SourceConstructor` turns a file into the class its type calls for.
-- The type comes from the extension. An unknown extension is sniffed as text or binary.
+- `DirectorySource`: the content outlines its children. Adds `children`. Its size totals the files below.
+- `SourceConstructor` turns a file into the class its extension calls for.
+- Each class lists its extensions. An unknown extension is sniffed for text.
 - A selector is a glob or a kind. With both, a source must match each.
-- A selector that equals a kind name is a kind. Write `./video` for the path.
+- A selector that equals a kind name is a kind. Write `./image` for the path.
 - `ignore` drops a file or a whole folder. `.git` and symbolic links are never listed.
 - Every call is synchronous. A failed read throws `SimpfsError`.
 - Paths are relative to the base, with forward slashes.
 - Globs match dotfiles. A leading `!` is refused.
-- Files come from the disk today. A `.git()` step and a greffe driver are planned.
+
+## Roadmap
+
+- `BinarySource`, `VideoSource`, `AudioSource` and `PdfSource`. Until then, those files are not listed.
+- A `.git()` step for Git scopes, and a greffe driver.
 
 ## License
 
