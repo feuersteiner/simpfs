@@ -48,6 +48,7 @@ SourceConstructor.construct('memo.md', () => bytes); // a TextSource
 - `content`: always a string. The subclass decides what it holds.
 
 `kind` is a readonly field, not a getter. Each subclass sets it.
+A file source takes `(path, read)`. A folder source takes `(path, children)`.
 `FileKindEnum` gains one member for each new class.
 
 Every other value is a public getter over a private `_prop`.
@@ -141,6 +142,8 @@ src/
 ├── scope/            the public entry
 │   ├── index.ts      scope(base, selectors, ignored), with scope.base() and the builder
 │   ├── run.ts        the pipeline
+│   ├── walk.ts       the disk walk, without .git, symbolic links and ignored paths
+│   ├── folders.ts    builds a DirectorySource for every folder that holds a file
 │   ├── match.ts      one glob rule, shared by ignore and select. Refuses a leading "!"
 │   ├── select.ts     keeps the sources that match the globs and the kinds
 │   └── types.ts      Selector, Scope, ScopeBuilder
@@ -185,14 +188,14 @@ tests/
 
 - ✅ **Scaffold:** library templates, lint, hooks, checks and publish workflows.
   Stub all of `src/` with bodies that throw `not implemented`. Stop for review.
-- 🟥 **Source and text:** the abstract class, `FileKindEnum`, `TextSource` and its line splitter.
-- 🟥 **Image:** `ImageSource`, with PNG and JPEG width and height.
-- 🟥 **Constructor:** the extension lists, the sniff, and `SourceConstructor`.
-- 🟥 **Match:** the glob matcher and the leading `!` refusal.
-- 🟥 **Disk:** the walk, without `.git`, symbolic links and ignored paths.
-- 🟥 **Folders:** `DirectorySource`, its outline, and the folder builder.
-- 🟥 **Select:** globs, kinds, and the two together.
-- 🟥 **Scope:** the function, the builder and the pipeline.
+- ✅ **Source and text:** the abstract class, `FileKindEnum`, `TextSource` and its line splitter.
+- ✅ **Image:** `ImageSource`, with PNG and JPEG width and height.
+- ✅ **Constructor:** the extension lists, the sniff, and `SourceConstructor`.
+- ✅ **Match:** the glob matcher and the leading `!` refusal.
+- ✅ **Disk:** the walk, without `.git`, symbolic links and ignored paths.
+- ✅ **Folders:** `DirectorySource`, its outline, and the folder builder.
+- ✅ **Select:** globs, kinds, and the two together.
+- ✅ **Scope:** the function, the builder and the pipeline.
 - 🟥 **Publish:** `0.1.0`. Then agentests resumes at its "Sources and scope" step.
 
 ## Later
@@ -232,7 +235,8 @@ scope.base('.').git({ base: 'main' }).run(); // committed on this branch since i
 
 ## Open points
 
-- The outline format of `DirectorySource.content`. Proposed, one line per child:
+- The outline format of `DirectorySource.content`. Built as proposed, one line per child.
+  An image without a readable size drops its `640x480`:
 
 ```
 docs/guide.md  text  812 bytes  3 lines
