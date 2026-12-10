@@ -1,12 +1,78 @@
 {
-  "name": "simpfs",
-  "module": "index.ts",
-  "type": "module",
-  "private": true,
-  "devDependencies": {
-    "@types/bun": "latest"
-  },
-  "peerDependencies": {
-    "typescript": "^5"
-  }
+	"name": "simpfs",
+	"version": "0.0.1",
+	"description": "A simple file layer: list, select and read text, images and folders as uniform sources.",
+	"keywords": [
+		"fs",
+		"filesystem",
+		"files",
+		"directory",
+		"walk",
+		"glob",
+		"ignore",
+		"media-type",
+		"base64",
+		"image-size",
+		"sync",
+		"llm-context",
+		"typescript"
+	],
+	"license": "MIT",
+	"type": "module",
+	"sideEffects": false,
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./types": {
+			"types": "./dist/types.d.ts",
+			"default": "./dist/types.js"
+		}
+	},
+	"files": [
+		"dist",
+		"README.md",
+		"LICENSE"
+	],
+	"engines": {
+		"node": ">=22"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/feuersteiner/simpfs.git"
+	},
+	"homepage": "https://github.com/feuersteiner/simpfs#readme",
+	"bugs": {
+		"url": "https://github.com/feuersteiner/simpfs/issues"
+	},
+	"publishConfig": {
+		"access": "public",
+		"registry": "https://registry.npmjs.org/"
+	},
+	"scripts": {
+		"prepare": "lefthook install",
+		"build": "rm -rf dist && tsc -p tsconfig.build.json",
+		"prepack": "bun run build",
+		"check": "tsc --noEmit",
+		"lint": "prettier --check . && eslint .",
+		"format": "prettier --write .",
+		"test": "bun test"
+	},
+	"devDependencies": {
+		"@eslint/js": "^10.0.1",
+		"@types/bun": "^1.4.5",
+		"eslint": "^10.16.0",
+		"eslint-config-prettier": "^10.2.0",
+		"eslint-plugin-check-file": "^3.3.2",
+		"globals": "^17.15.0",
+		"lefthook": "^2.3.2",
+		"prettier": "^3.10.2",
+		"typescript": "~6.0.0",
+		"typescript-eslint": "^8.75.0"
+	},
+	"dependencies": {
+		"minimatch": "^11.0.12"
+	}
 }
