@@ -1,3 +1,4 @@
+import { SimpfsError } from '../error.ts';
 import type { FileKindEnum } from './types.ts';
 
 /**
@@ -39,6 +40,15 @@ export abstract class Source {
 	/** The last segment of a path: `docs/guide.md` gives `guide.md`. */
 	protected static readonly getName = (path: string): string =>
 		path.slice(path.lastIndexOf('/') + 1);
+
+	/** Calls `read`, and turns its failure into a `SimpfsError` that names the path. */
+	protected static readonly load = (path: string, read: () => Uint8Array): Uint8Array => {
+		try {
+			return read();
+		} catch (error) {
+			throw new SimpfsError(`Cannot read ${path}`, { cause: error });
+		}
+	};
 
 	protected abstract readonly readSize: () => number;
 	protected abstract readonly readContent: () => string;
