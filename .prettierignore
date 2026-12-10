@@ -8,3 +8,6 @@ bun.lockb
 # Generated files
 **/build/
 **/dist/
+
+# Fixtures keep their exact bytes
+tests/fixtures/
