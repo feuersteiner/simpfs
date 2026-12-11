@@ -13,9 +13,9 @@ npm install simpfs
 ## Run
 
 ```ts
-import { scope, chain, FileKindEnum, SourceConstructor } from 'simpfs';
+import { scope, chain, SourceConstructor, FileKindEnum, TextSource, ImageSource } from 'simpfs';
 
-const [folder, guide, logo] = scope(); // every source under '.', by path
+const [docs, guide, logo] = scope(); // every source under '.', by path
 scope('docs', ['**/*.md'], ['drafts/**']); // base, selectors, ignored: all optional
 
 chain('.')
@@ -27,26 +27,26 @@ chain('.')
 guide.kind; // 'text'
 guide.path; // 'docs/guide.md'
 guide.name; // 'guide.md'
-guide.size; // 812, in bytes
+guide.size; // 21, in bytes
 guide.content; // '# Guide\n\nStart here.\n'
-guide.lines; // ['# Guide', '', 'Start here.']
-guide.outline; // 'docs/guide.md  text  812 bytes  3 lines'
+guide.outline; // 'docs/guide.md  text  21 bytes  3 lines'
+docs.content; // the outline of each child, one per line
 
-logo.width; // 640, with logo.height beside it
-folder.content; // the outline of each child, one per line
-folder.children; // [guide, logo]
+if (guide instanceof TextSource) guide.lines; // ['# Guide', '', 'Start here.']
+if (logo instanceof ImageSource) logo.width; // 640, with logo.height beside it
 
 SourceConstructor.construct({ path: 'memo.md', read: () => bytes }); // a TextSource
+SourceConstructor.construct({ path: 'docs', children: [guide, logo] }); // a DirectorySource
 ```
 
 - `Source` is an abstract class. Every source has `path`, `name`, `size`, `content` and `outline`.
 - Every value is a cached getter. Each subclass sets its `kind`, from `FileKindEnum`.
+- `scope` returns `Source[]`. Use `instanceof` to reach what a class adds.
 - `TextSource`: the content is the text. Adds `lines`.
 - `ImageSource`: PNG and JPEG. The content is base64. Adds `width` and `height`.
 - `BinarySource`: any other file. The content is base64.
 - `DirectorySource`: the content outlines its children. Adds `children`. Its size totals the files below.
-- `SourceConstructor` turns one path into the class that fits what it holds.
-- It opens a file to see what it is. The extension decides nothing.
+- `SourceConstructor` opens a file to pick its class. The extension decides nothing.
 - A selector is a glob or a kind. With both, a source must match each.
 - A selector that equals a kind name is a kind. Write `./image` for the path.
 - `ignore` drops a file or a whole folder. `.git` and symbolic links are never listed.
