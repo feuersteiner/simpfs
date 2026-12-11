@@ -10,7 +10,6 @@
 		"walk",
 		"glob",
 		"ignore",
-		"media-type",
 		"base64",
 		"image-size",
 		"sync",
