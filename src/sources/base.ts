@@ -12,6 +12,7 @@ export abstract class Source {
 	protected _name: string;
 	protected _size?: number;
 	protected _content?: string;
+	protected _outline?: string;
 
 	public constructor(protected readonly _path: string) {
 		this._name = Source.getName(_path);
@@ -37,6 +38,11 @@ export abstract class Source {
 		return (this._content ??= this.readContent());
 	}
 
+	/** One line that describes the source: its path, its kind, then what its class adds. */
+	public get outline(): string {
+		return (this._outline ??= this.readOutline());
+	}
+
 	/** The last segment of a path: `docs/guide.md` gives `guide.md`. */
 	protected static readonly getName = (path: string): string =>
 		path.slice(path.lastIndexOf('/') + 1);
@@ -52,4 +58,5 @@ export abstract class Source {
 
 	protected abstract readonly readSize: () => number;
 	protected abstract readonly readContent: () => string;
+	protected abstract readonly readOutline: () => string;
 }

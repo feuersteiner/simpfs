@@ -2,17 +2,22 @@ import { SimpfsError } from '../error.ts';
 import { Source } from './base.ts';
 import { FileKindEnum } from './types.ts';
 
-const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-// JPEG frame markers that carry the size: SOF0 to SOF15, without DHT, JPG and DAC.
-const jpegFrames = new Set([0, 1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15].map((n) => 0xc0 + n));
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const JPEG_SIGNATURE = [0xff, 0xd8, 0xff];
+/** The JPEG markers of a frame, which carries the size: SOF0 to SOF15, without DHT, JPG and DAC. */
+const JPEG_FRAMES = new Set([0, 1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15].map((n) => 0xc0 + n));
+/** How many JPEG segments are read in search of a frame. */
+const JPEG_SEGMENTS = 256;
 
 /** A PNG or JPEG image. Its content is the bytes, as base64. */
 export class ImageSource extends Source {
-	/** The file extensions this class takes. */
-	public static readonly extensions: readonly string[] = ['png', 'jpg', 'jpeg'];
+	/** The leading bytes of the images this class reads: a PNG, then a JPEG. */
+	public static readonly signatures: readonly (readonly number[])[] = [
+		PNG_SIGNATURE,
+		JPEG_SIGNATURE
+	];
 	public readonly kind = FileKindEnum.Image;
 
-	private _bytes?: Uint8Array;
 	private _dimensions?: readonly [number, number];
 
 	public constructor(
@@ -35,27 +40,43 @@ export class ImageSource extends Source {
 	/** Width and height from a PNG header, or from the first JPEG frame. */
 	private static readonly measure = (bytes: Uint8Array): [number, number] | undefined => {
 		const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-		if (bytes.length >= 24 && pngSignature.every((byte, index) => bytes[index] === byte))
+		const starts = (signature: number[]): boolean =>
+			signature.every((byte, index) => bytes[index] === byte);
+		if (bytes.length >= 24 && starts(PNG_SIGNATURE))
 			return [view.getUint32(16), view.getUint32(20)];
-		if (view.byteLength < 4 || view.getUint16(0) !== 0xffd8) return undefined;
-		for (let offset = 2; offset + 9 <= bytes.length;) {
-			if (bytes[offset] !== 0xff) return undefined;
-			const marker = bytes[offset + 1] ?? 0;
-			if (jpegFrames.has(marker)) return [view.getUint16(offset + 7), view.getUint16(offset + 5)];
-			offset += 2 + view.getUint16(offset + 2);
-		}
-		return undefined;
+		return starts(JPEG_SIGNATURE) ? ImageSource.frame(view, 2, JPEG_SEGMENTS) : undefined;
 	};
 
-	private readonly bytes = (): Uint8Array => (this._bytes ??= Source.load(this.path, this._read));
+	/** The size in the JPEG segment at an offset if it is a frame, else in a later segment. */
+	private static readonly frame = (
+		view: DataView,
+		offset: number,
+		left: number
+	): [number, number] | undefined => {
+		if (left === 0 || offset + 9 > view.byteLength || view.getUint8(offset) !== 0xff)
+			return undefined;
+		if (JPEG_FRAMES.has(view.getUint8(offset + 1)))
+			return [view.getUint16(offset + 7), view.getUint16(offset + 5)];
+		return ImageSource.frame(view, offset + 2 + view.getUint16(offset + 2), left - 1);
+	};
+
+	private readonly measured = (): readonly [number, number] | undefined =>
+		(this._dimensions ??= ImageSource.measure(Buffer.from(this.content, 'base64')));
 
 	private readonly dimensions = (): readonly [number, number] => {
-		this._dimensions ??= ImageSource.measure(this.bytes());
-		if (this._dimensions) return this._dimensions;
+		const measured = this.measured();
+		if (measured) return measured;
 		throw new SimpfsError(`Cannot read the size of ${this.path}: not a PNG or JPEG`);
 	};
 
-	protected readonly readSize = (): number => this.bytes().length;
+	protected readonly readSize = (): number => Buffer.byteLength(this.content, 'base64');
 
-	protected readonly readContent = (): string => Buffer.from(this.bytes()).toString('base64');
+	protected readonly readContent = (): string =>
+		Buffer.from(Source.load(this.path, this._read)).toString('base64');
+
+	protected readonly readOutline = (): string => {
+		const measured = this.measured();
+		const pixels = measured ? `  ${measured[0]}x${measured[1]}` : '';
+		return `${this.path}  ${this.kind}  ${this.size} bytes${pixels}`;
+	};
 }

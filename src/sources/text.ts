@@ -3,18 +3,8 @@ import { FileKindEnum } from './types.ts';
 
 /** A text file. Its content is the text itself. */
 export class TextSource extends Source {
-	/** The file extensions this class takes. */
-	public static readonly extensions: readonly string[] = [
-		...['txt', 'md', 'mdx', 'markdown', 'rst', 'adoc', 'csv', 'tsv', 'log'],
-		...['json', 'jsonc', 'yaml', 'yml', 'toml', 'ini', 'xml', 'svg', 'env'],
-		...['html', 'htm', 'css', 'scss', 'sass', 'less', 'vue', 'svelte', 'astro'],
-		...['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'],
-		...['py', 'rb', 'go', 'rs', 'java', 'kt', 'swift', 'c', 'h', 'cpp', 'hpp', 'cs', 'php'],
-		...['sh', 'bash', 'zsh', 'fish', 'ps1', 'sql', 'graphql', 'proto', 'lock']
-	];
 	public readonly kind = FileKindEnum.Text;
 
-	private _bytes?: Uint8Array;
 	private _lines?: readonly string[];
 
 	public constructor(
@@ -36,9 +26,11 @@ export class TextSource extends Source {
 		return lines;
 	};
 
-	private readonly bytes = (): Uint8Array => (this._bytes ??= Source.load(this.path, this._read));
+	protected readonly readSize = (): number => Buffer.byteLength(this.content);
 
-	protected readonly readSize = (): number => this.bytes().length;
+	protected readonly readContent = (): string =>
+		new TextDecoder().decode(Source.load(this.path, this._read));
 
-	protected readonly readContent = (): string => new TextDecoder().decode(this.bytes());
+	protected readonly readOutline = (): string =>
+		`${this.path}  ${this.kind}  ${this.size} bytes  ${this.lines.length} lines`;
 }
