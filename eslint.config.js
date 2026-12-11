@@ -29,5 +29,6 @@ export default defineConfig(
 		ignores: ['**/*.d.ts'],
 		plugins: { 'check-file': checkFile },
 		rules: typeScriptRules
-	}
+	},
+	{ files: ['src/sources/*.ts'], rules: { 'local/directory-files': 'off' } }
 );

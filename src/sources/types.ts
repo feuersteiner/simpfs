@@ -2,5 +2,6 @@
 export enum FileKindEnum {
 	Text = 'text',
 	Image = 'image',
+	Binary = 'binary',
 	Directory = 'directory'
 }

@@ -1,6 +1,6 @@
 {
 	"name": "simpfs",
-	"version": "0.0.1",
+	"version": "0.1.1",
 	"description": "A simple file layer: list, select and read text, images and folders as uniform sources.",
 	"keywords": [
 		"fs",
@@ -10,7 +10,6 @@
 		"walk",
 		"glob",
 		"ignore",
-		"media-type",
 		"base64",
 		"image-size",
 		"sync",
@@ -25,10 +24,6 @@
 		".": {
 			"types": "./dist/index.d.ts",
 			"default": "./dist/index.js"
-		},
-		"./types": {
-			"types": "./dist/types.d.ts",
-			"default": "./dist/types.js"
 		}
 	},
 	"files": [
@@ -63,6 +58,7 @@
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
 		"@types/bun": "^1.4.5",
+		"@types/node": "^22",
 		"eslint": "^10.16.0",
 		"eslint-config-prettier": "^10.2.0",
 		"eslint-plugin-check-file": "^3.3.2",
