@@ -1,6 +1,6 @@
 {
 	"name": "simpfs",
-	"version": "0.0.1",
+	"version": "0.1.1",
 	"description": "A simple file layer: list, select and read text, images and folders as uniform sources.",
 	"keywords": [
 		"fs",
