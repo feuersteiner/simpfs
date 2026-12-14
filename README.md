@@ -54,10 +54,23 @@ SourceConstructor.construct({ path: 'docs', children: [guide, logo] }); // a Dir
 - Paths are relative to the base, with forward slashes.
 - Globs match dotfiles. A leading `!` is refused.
 
+## Git
+
+```ts
+chain('.').git().select([FileKindEnum.Text]).run(); // working tree against HEAD
+chain('.').git('staged').run(); // index against HEAD, reading staged bytes
+chain('.').git({ base: 'origin/main' }).run(); // working tree against this commit
+```
+
+- `.git()` defaults to `.git('changed')`. Working tree scopes include untracked files unless Git ignores them.
+- A change marks each parent up to `.`. A move marks both sides. Deleted files are never read.
+- A selected folder keeps all its children except ignored entries. A clean scope returns `[]`.
+- Git must be installed. An invalid ref or a failed Git command throws `SimpfsError`.
+
 ## Roadmap
 
 - `VideoSource`, `AudioSource` and `PdfSource`. Until then, those files are `BinarySource`.
-- A `.git()` step for Git scopes, and a greffe driver.
+- A greffe driver.
 
 ## License
 
