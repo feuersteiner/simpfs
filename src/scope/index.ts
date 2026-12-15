@@ -1,6 +1,8 @@
 import { DirectorySource } from '../sources/index.ts';
 import type { Source } from '../sources/index.ts';
 import { base } from './base.ts';
+import { gitTree } from './git/index.ts';
+import type { GitScope } from './git/index.ts';
 import { ignore } from './ignore.ts';
 import { select } from './select.ts';
 
@@ -33,19 +35,29 @@ export class Chain {
 	public constructor(
 		private readonly dir: string,
 		private readonly selectors: readonly string[] = [],
-		private readonly ignored: readonly string[] = []
+		private readonly ignored: readonly string[] = [],
+		private readonly gitScope?: GitScope
 	) {}
 
 	/** Adds globs and kinds to keep. With both, a source must match one glob and one kind. */
 	public readonly select = (added: readonly string[]): Chain =>
-		new Chain(this.dir, [...this.selectors, ...added], this.ignored);
+		new Chain(this.dir, [...this.selectors, ...added], this.ignored, this.gitScope);
 
 	/** Adds globs to drop. An ignored folder drops everything below it. */
 	public readonly ignore = (added: readonly string[]): Chain =>
-		new Chain(this.dir, this.selectors, [...this.ignored, ...added]);
+		new Chain(this.dir, this.selectors, [...this.ignored, ...added], this.gitScope);
+
+	/** Limits results to changed sources and their ancestors, including the root. */
+	public readonly git = (scope: GitScope = 'changed'): Chain =>
+		new Chain(this.dir, this.selectors, this.ignored, scope);
 
 	/** Lists the sources, sorted by path. */
-	public readonly run = (): Source[] => scope(this.dir, this.selectors, this.ignored);
+	public readonly run = (): Source[] => {
+		if (!this.gitScope) return scope(this.dir, this.selectors, this.ignored);
+		const { root, marked } = gitTree(this.dir, this.gitScope, ignore(this.ignored));
+		const changed = flatten(root).filter((source) => marked.has(source.path));
+		return select(changed, this.selectors).sort(byPath);
+	};
 }
 
 /**
